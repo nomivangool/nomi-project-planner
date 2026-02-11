@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+nomi-planner-app/node_modules/
+
+# Build outputs
+nomi-planner-app/dist/
+nomi-planner-app/.vite/
+
+# Environment variables
+nomi-planner-app/.env.local
+nomi-planner-app/.env
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Claude CLI local settings
+.claude/settings.local.json
