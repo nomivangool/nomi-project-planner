@@ -62,11 +62,11 @@ export function CalendarBlock({ block, project, color }: CalendarBlockProps) {
       const deltaDuration = deltaY / 48; // 48px = 1 hour
       let newDuration = startDurationRef.current + deltaDuration;
 
-      // Snap to 0.5 hour increments
-      newDuration = Math.round(newDuration * 2) / 2;
+      // Snap to 0.25 hour (15 minute) increments
+      newDuration = Math.round(newDuration * 4) / 4;
 
-      // Min 0.5 hours, max 8 hours
-      newDuration = Math.max(0.5, Math.min(8, newDuration));
+      // Min 0.25 hours (15 min), max 8 hours
+      newDuration = Math.max(0.25, Math.min(8, newDuration));
 
       setTempDuration(newDuration);
     };
@@ -101,9 +101,21 @@ export function CalendarBlock({ block, project, color }: CalendarBlockProps) {
   };
 
   const handleDelete = async (e: React.MouseEvent) => {
+    console.log('Delete button clicked', block.id);
     e.stopPropagation();
-    if (confirm('Delete this time block?')) {
-      await deleteBlock.mutateAsync(block.id);
+    e.preventDefault();
+
+    const confirmed = confirm('Delete this time block?');
+    console.log('User confirmed:', confirmed);
+
+    if (confirmed) {
+      try {
+        console.log('Calling deleteBlock.mutateAsync');
+        await deleteBlock.mutateAsync(block.id);
+        console.log('Delete completed successfully');
+      } catch (error) {
+        console.error('Delete failed:', error);
+      }
     }
   };
 
@@ -139,12 +151,21 @@ export function CalendarBlock({ block, project, color }: CalendarBlockProps) {
             </div>
           )}
           <button
+            type="button"
             data-delete-button
             onClick={handleDelete}
-            className="w-4 h-4 rounded flex items-center justify-center hover:bg-white hover:bg-opacity-30 transition-colors opacity-0 group-hover:opacity-100"
+            onMouseDown={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+            }}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              e.preventDefault();
+            }}
+            className="w-4 h-4 rounded flex items-center justify-center hover:bg-white hover:bg-opacity-30 transition-colors opacity-0 group-hover:opacity-100 relative z-50 pointer-events-auto"
             title="Delete block"
           >
-            <span className="text-[10px] leading-none">×</span>
+            <span className="text-[10px] leading-none pointer-events-none">×</span>
           </button>
         </div>
       </div>

@@ -35,12 +35,53 @@ export function useCreateBlock() {
       if (error) throw error;
       return data as TimeBlock;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['blocks'] });
+    onMutate: async (blockData) => {
+      // Cancel outgoing refetches
+      await queryClient.cancelQueries({ queryKey: ['blocks'] });
+
+      // Snapshot previous value
+      const previousBlocks = queryClient.getQueryData<TimeBlock[]>(['blocks']);
+
+      // Get user for optimistic block
+      const { data: { user } } = await supabase.auth.getUser();
+
+      // Create optimistic block with temporary ID
+      const tempId = `temp-${Date.now()}-${Math.random()}`;
+      const optimisticBlock: TimeBlock = {
+        id: tempId,
+        user_id: user?.id || '',
+        ...blockData,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      // Optimistically add to cache
+      queryClient.setQueryData<TimeBlock[]>(['blocks'], (old) => {
+        return old ? [...old, optimisticBlock] : [optimisticBlock];
+      });
+
+      return { previousBlocks, tempId };
+    },
+    onError: (error: any, variables, context) => {
+      // Rollback on error
+      if (context?.previousBlocks) {
+        queryClient.setQueryData(['blocks'], context.previousBlocks);
+      }
+      toast.error(error.message || 'Failed to create time block');
+    },
+    onSuccess: (data, variables, context) => {
+      // Replace temporary block with real block from server
+      queryClient.setQueryData<TimeBlock[]>(['blocks'], (old) => {
+        if (!old) return [data];
+        return old.map(block =>
+          block.id === context?.tempId ? data : block
+        );
+      });
       toast.success('Time block added!');
     },
-    onError: (error: any) => {
-      toast.error(error.message || 'Failed to create time block');
+    onSettled: () => {
+      // Final refetch to ensure everything is in sync
+      queryClient.invalidateQueries({ queryKey: ['blocks'] });
     },
   });
 }
@@ -60,12 +101,44 @@ export function useUpdateBlock() {
       if (error) throw error;
       return updated as TimeBlock;
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['blocks'] });
+    onMutate: async ({ id, data }) => {
+      // Cancel outgoing refetches
+      await queryClient.cancelQueries({ queryKey: ['blocks'] });
+
+      // Snapshot previous value
+      const previousBlocks = queryClient.getQueryData<TimeBlock[]>(['blocks']);
+
+      // Optimistically update cache
+      queryClient.setQueryData<TimeBlock[]>(['blocks'], (old) => {
+        if (!old) return old;
+        return old.map(block =>
+          block.id === id ? { ...block, ...data } : block
+        );
+      });
+
+      // Return context with snapshot
+      return { previousBlocks };
+    },
+    onError: (error: any, variables, context) => {
+      // Rollback on error
+      if (context?.previousBlocks) {
+        queryClient.setQueryData(['blocks'], context.previousBlocks);
+      }
+      toast.error(error.message || 'Failed to update time block');
+    },
+    onSuccess: (updatedBlock) => {
+      // Immediately update cache with server response
+      queryClient.setQueryData<TimeBlock[]>(['blocks'], (old) => {
+        if (!old) return [updatedBlock];
+        return old.map(block =>
+          block.id === updatedBlock.id ? updatedBlock : block
+        );
+      });
       toast.success('Time block updated!');
     },
-    onError: (error: any) => {
-      toast.error(error.message || 'Failed to update time block');
+    onSettled: () => {
+      // Final refetch to ensure everything is in sync
+      queryClient.invalidateQueries({ queryKey: ['blocks'] });
     },
   });
 }
@@ -82,12 +155,34 @@ export function useDeleteBlock() {
 
       if (error) throw error;
     },
+    onMutate: async (id) => {
+      // Cancel outgoing refetches
+      await queryClient.cancelQueries({ queryKey: ['blocks'] });
+
+      // Snapshot previous value
+      const previousBlocks = queryClient.getQueryData<TimeBlock[]>(['blocks']);
+
+      // Optimistically remove from cache
+      queryClient.setQueryData<TimeBlock[]>(['blocks'], (old) => {
+        if (!old) return old;
+        return old.filter(block => block.id !== id);
+      });
+
+      return { previousBlocks };
+    },
+    onError: (error: any, variables, context) => {
+      // Rollback on error
+      if (context?.previousBlocks) {
+        queryClient.setQueryData(['blocks'], context.previousBlocks);
+      }
+      toast.error(error.message || 'Failed to delete time block');
+    },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['blocks'] });
       toast.success('Time block deleted');
     },
-    onError: (error: any) => {
-      toast.error(error.message || 'Failed to delete time block');
+    onSettled: () => {
+      // Refetch to ensure sync with server
+      queryClient.invalidateQueries({ queryKey: ['blocks'] });
     },
   });
 }

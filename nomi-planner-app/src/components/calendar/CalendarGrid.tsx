@@ -54,27 +54,39 @@ export function CalendarGrid({ weekDays, blocks, projects }: CalendarGridProps) 
         {Array.from({ length: HOURS_END - HOURS_START }).map((_, hourIdx) => {
           const hour = HOURS_START + hourIdx;
 
-          return (
-            <div key={hour} className="contents">
-              {/* Time Label */}
-              <div className="h-12 px-2 py-1 text-right text-xs text-text-light border-r border-b border-border">
-                {String(hour).padStart(2, '0')}:00
-              </div>
+          // Create 4 quarter-hour rows per hour
+          return [0, 0.25, 0.5, 0.75].map((quarter, qIdx) => {
+            const timeSlot = hour + quarter;
+            const isFullHour = quarter === 0;
 
-              {/* Day Cells */}
-              {weekDays.map((day, dayIdx) => (
-                <CalendarCell
-                  key={`${dayIdx}-${hour}`}
-                  date={formatDate(day)}
-                  hour={hour}
-                  blocks={blocks.filter(
-                    b => b.date === formatDate(day) && Math.floor(b.start_hour) === hour
+            return (
+              <div key={`${hour}-${qIdx}`} className="contents">
+                {/* Time Label - only show on full hours */}
+                <div className={`h-3 px-2 text-right text-xs text-text-light border-r ${isFullHour ? 'border-b' : 'border-b border-dashed border-gray-200'}`}>
+                  {isFullHour && (
+                    <span className="text-xs">{String(hour).padStart(2, '0')}:00</span>
                   )}
-                  projects={projects}
-                />
-              ))}
-            </div>
-          );
+                </div>
+
+                {/* Day Cells for each quarter hour */}
+                {weekDays.map((day, dayIdx) => (
+                  <CalendarCell
+                    key={`${dayIdx}-${hour}-${qIdx}`}
+                    date={formatDate(day)}
+                    hour={timeSlot}
+                    blocks={blocks.filter(b => {
+                      // Round both values to 2 decimals to avoid floating point issues
+                      const blockHour = Math.round(b.start_hour * 100) / 100;
+                      const cellHour = Math.round(timeSlot * 100) / 100;
+                      return b.date === formatDate(day) && blockHour === cellHour;
+                    })}
+                    projects={projects}
+                    isFullHour={isFullHour}
+                  />
+                ))}
+              </div>
+            );
+          });
         })}
       </div>
     </div>
@@ -86,9 +98,10 @@ interface CalendarCellProps {
   hour: number;
   blocks: TimeBlock[];
   projects: any[];
+  isFullHour: boolean;
 }
 
-function CalendarCell({ date, hour, blocks, projects }: CalendarCellProps) {
+function CalendarCell({ date, hour, blocks, projects, isFullHour }: CalendarCellProps) {
   const dropId = `cell-${date}-${hour}`;
   const { setNodeRef, isOver } = useDroppable({ id: dropId });
   const today = getToday();
@@ -100,14 +113,18 @@ function CalendarCell({ date, hour, blocks, projects }: CalendarCellProps) {
   const currentMinutes = now.getMinutes();
   const currentTimeInHours = currentHour + currentMinutes / 60;
 
-  // Show time indicator if this is today and we're in the current hour
-  const showTimeIndicator = isToday && hour === currentHour && currentTimeInHours >= HOURS_START && currentTimeInHours < HOURS_END;
-  const timeIndicatorOffset = showTimeIndicator ? (currentMinutes / 60) * 48 : 0; // 48px per hour
+  // Show time indicator if this is today and in current quarter hour
+  const quarterHour = Math.floor(hour);
+  const quarterMinutes = (hour - quarterHour) * 60;
+  const showTimeIndicator = isToday && quarterHour === currentHour &&
+    currentMinutes >= quarterMinutes && currentMinutes < quarterMinutes + 15 &&
+    currentTimeInHours >= HOURS_START && currentTimeInHours < HOURS_END;
+  const timeIndicatorOffset = showTimeIndicator ? ((currentMinutes - quarterMinutes) / 15) * 12 : 0; // 12px per quarter hour
 
   return (
     <div
       ref={setNodeRef}
-      className={`relative h-12 border-r border-b border-border transition-colors ${
+      className={`relative h-3 border-r ${isFullHour ? 'border-b border-border' : 'border-b border-dashed border-gray-200'} transition-colors ${
         isOver ? 'bg-primary-light' : 'hover:bg-gray-50'
       }`}
     >
