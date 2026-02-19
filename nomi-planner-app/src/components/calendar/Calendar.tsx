@@ -111,72 +111,49 @@ export function Calendar() {
     setActiveBlock(null);
 
     const { active, over } = event;
-    if (!over) {
-      console.log('No drop target');
-      return;
-    }
+    if (!over) return;
 
     const blockId = active.id as string;
     const block = blocks.find(b => b.id === blockId);
-
-    console.log('Drag end:', { blockId, hasBlock: !!block, totalBlocks: blocks.length });
 
     if (!block) {
       // This is a new block being dragged from sidebar (project)
       const projectId = active.id as string;
       const dropId = over.id as string;
 
-      console.log('Creating new block for project:', projectId);
-
       // Parse dropId format: "cell-YYYY-MM-DD-HH" where HH can be decimal (e.g., 9.25 for 9:15)
-      // Remove "cell-" prefix and split remaining parts
       const parts = dropId.replace('cell-', '').split('-');
-      // Last part is hour (including quarter hour as decimal), rest is date
       const hour = parts[parts.length - 1];
       const date = parts.slice(0, -1).join('-');
 
       if (date && hour) {
-        try {
-          await createBlock.mutateAsync({
-            project_id: projectId,
-            task_id: null,
-            date,
-            start_hour: parseFloat(hour),
-            duration: 0.5, // Default 30 minutes
-            description: null,
-            done: false,
-          });
-          console.log('Block created successfully');
-        } catch (error) {
-          console.error('Failed to create block:', error);
-        }
+        await createBlock.mutateAsync({
+          project_id: projectId,
+          task_id: null,
+          date,
+          start_hour: parseFloat(hour),
+          duration: 0.5, // Default 30 minutes
+          description: null,
+          done: false,
+        });
       }
       return;
     }
 
     // Moving existing block
     const dropId = over.id as string;
-
-    console.log('Moving existing block:', blockId);
-
-    // Parse dropId format: "cell-YYYY-MM-DD-HH"
     const parts = dropId.replace('cell-', '').split('-');
     const hour = parts[parts.length - 1];
     const date = parts.slice(0, -1).join('-');
 
     if (date && hour) {
-      try {
-        await updateBlock.mutateAsync({
-          id: blockId,
-          data: {
-            date,
-            start_hour: parseFloat(hour),
-          },
-        });
-        console.log('Block moved successfully');
-      } catch (error) {
-        console.error('Failed to move block:', error);
-      }
+      await updateBlock.mutateAsync({
+        id: blockId,
+        data: {
+          date,
+          start_hour: parseFloat(hour),
+        },
+      });
     }
   };
 

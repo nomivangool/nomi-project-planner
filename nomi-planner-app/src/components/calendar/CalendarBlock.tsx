@@ -101,21 +101,11 @@ export function CalendarBlock({ block, project, color }: CalendarBlockProps) {
   };
 
   const handleDelete = async (e: React.MouseEvent) => {
-    console.log('Delete button clicked', block.id);
     e.stopPropagation();
     e.preventDefault();
 
-    const confirmed = confirm('Delete this time block?');
-    console.log('User confirmed:', confirmed);
-
-    if (confirmed) {
-      try {
-        console.log('Calling deleteBlock.mutateAsync');
-        await deleteBlock.mutateAsync(block.id);
-        console.log('Delete completed successfully');
-      } catch (error) {
-        console.error('Delete failed:', error);
-      }
+    if (confirm('Delete this time block?')) {
+      await deleteBlock.mutateAsync(block.id);
     }
   };
 
